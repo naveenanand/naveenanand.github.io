@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>New Year countdown</title>
+<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;color-scheme:dark;color:#fff6e6;background:linear-gradient(#032234,#06425a 45%,#13808a 80%,#ff9a76) fixed;font:500 18px/1.4 "Trebuchet MS",system-ui,sans-serif}
+form{width:min(380px,100%);display:grid;gap:14px;text-align:center}h1{margin:0;font-size:34px;line-height:1.1}label{font-size:18px}
+input,button{font:inherit;font-weight:700;min-height:52px;border:0;border-radius:14px;padding:10px 16px;width:100%}
+input{background:#fff6e6;color:#04283a;font-size:20px;text-align:center}button{background:#ff6f59;color:#2b0a05;font-size:22px;border-radius:99px}
+:focus-visible{outline:4px solid #ffd84d;outline-offset:2px}#msg{min-height:1.4em;margin:0}
+</style></head><body>
+<form id="f"><h1>New Year countdown</h1><label for="pw">Enter the password</label>
+<input id="pw" type="text" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"><button id="go">Open</button><p id="msg" role="status"></p></form>
+<script src="nacl-fast.min.js"></script><script src="scrypt.js"></script>
+<script>
+// The countdown is stored encrypted (show.bin: 16-byte salt, 24-byte nonce, then a NaCl secretbox).
+// The password is checked by trying to decrypt here in the browser, and is never sent anywhere.
+// crypto.subtle is not used because it is unavailable on plain http.
+{
+const $=i=>document.getElementById(i),KEY='nye-key',bin=fetch('show.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b));bin.catch(()=>{});
+const open=(d,k)=>nacl.secretbox.open(d.subarray(40),d.subarray(16,40),k);
+const show=u=>{const h=new TextDecoder().decode(u);document.open();document.write(h);document.close()};
+const hex=u=>Array.from(u,x=>x.toString(16).padStart(2,'0')).join('');
+$('f').onsubmit=async e=>{e.preventDefault();const m=$('msg'),b=$('go');b.disabled=true;m.textContent='Opening…';
+  try{const d=await bin,p=new TextEncoder().encode($('pw').value.trim().toLowerCase().replace(/[\s-]+/g,'-'));
+    const k=new Uint8Array(await scrypt.scrypt(p,d.subarray(0,16),32768,8,1,32)),u=open(d,k);
+    if(u){try{localStorage.setItem(KEY,hex(k))}catch(e){}return show(u)}
+    m.textContent="That password didn't work. Try again."}
+  catch(e){m.textContent="The countdown didn't load. Check the connection and refresh."}
+  b.disabled=false};
+let k;try{k=localStorage.getItem(KEY)}catch(e){}
+if(/^[0-9a-f]{64}$/.test(k||''))bin.then(d=>{const u=open(d,Uint8Array.from(k.match(/../g),x=>parseInt(x,16)));if(u)show(u)}).catch(()=>{});
+}
+</script></body></html>
